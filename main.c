@@ -7,9 +7,44 @@
 
 #define ENEMY_ROWS 4
 #define ENEMY_COLS 8
-#define ENEMY_WIDTH 40
-#define ENEMY_HEIGHT 30
+#define ENEMY_WIDTH 44
+#define ENEMY_HEIGHT 32
 #define ENEMY_PADDING 15
+
+
+const char* enemySprite[8] = {
+    "00100000100",
+    "00010001000",
+    "00111111100",
+    "01101110110",
+    "11111111111",
+    "10111111101",
+    "10100000101",
+    "00011011000"
+};
+
+
+const char* playerSprite[7] = {
+    "00000100000",
+    "00001110000",
+    "00001110000",
+    "01111111110",
+    "11111111111",
+    "11111111111",
+    "11111111111"
+};
+
+
+void drawSprite(SDL_Renderer* renderer, const char* sprite[], int rows, int cols, int x, int y, int pixelSize) {
+    for (int r = 0; r < rows; r++) {
+        for (int c = 0; c < cols; c++) {
+            if (sprite[r][c] == '1') {
+                SDL_Rect pixel = { x + c * pixelSize, y + r * pixelSize, pixelSize, pixelSize };
+                SDL_RenderFillRect(renderer, &pixel);
+            }
+        }
+    }
+}
 
 typedef struct {
     SDL_Rect rect;
@@ -19,42 +54,40 @@ typedef struct {
 typedef struct {
     SDL_Rect rect;
     bool alive;
+    int points; 
 } Enemy;
 
 int main(int argc, char* argv[]) {
     if (SDL_Init(SDL_INIT_VIDEO) < 0) {
-        printf("SDL se nepodařilo inicializovat! Chyba: %s\n", SDL_GetError());
+        printf("SDL chyba: %s\n", SDL_GetError());
         return 1;
     }
 
-    SDL_Window* window = SDL_CreateWindow("Space Invaders",
+    SDL_Window* window = SDL_CreateWindow("Space Invaders | Skore: 0",
                                           SDL_WINDOWPOS_CENTERED,
                                           SDL_WINDOWPOS_CENTERED,
                                           SCREEN_WIDTH, SCREEN_HEIGHT,
                                           SDL_WINDOW_SHOWN);
     if (!window) {
-        printf("Okno se nepodařilo vytvořit! Chyba: %s\n", SDL_GetError());
         SDL_Quit();
         return 1;
     }
 
     SDL_Renderer* renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
     if (!renderer) {
-        printf("Renderer se nepodařilo vytvořit! Chyba: %s\n", SDL_GetError());
         SDL_DestroyWindow(window);
         SDL_Quit();
         return 1;
     }
 
-    
-    SDL_Rect player = { SCREEN_WIDTH / 2 - 25, SCREEN_HEIGHT - 50, 50, 20 };
+    SDL_Rect player = { SCREEN_WIDTH / 2 - 22, SCREEN_HEIGHT - 55, 44, 28 };
     int playerSpeed = 6;
+    int score = 0;
+    char titleBuffer[64];
 
-    
-    Bullet bullet = { {0, 0, 6, 15}, false };
+    Bullet bullet = { {0, 0, 4, 14}, false };
     int bulletSpeed = 10;
 
-    
     Enemy enemies[ENEMY_ROWS][ENEMY_COLS];
     for (int r = 0; r < ENEMY_ROWS; r++) {
         for (int c = 0; c < ENEMY_COLS; c++) {
@@ -63,17 +96,16 @@ int main(int argc, char* argv[]) {
             enemies[r][c].rect.w = ENEMY_WIDTH;
             enemies[r][c].rect.h = ENEMY_HEIGHT;
             enemies[r][c].alive = true;
+            enemies[r][c].points = (ENEMY_ROWS - r) * 10;
         }
     }
-    int enemyDir = 1;      
+    int enemyDir = 1;
     int enemySpeed = 2;
 
-    
     bool running = true;
     SDL_Event event;
 
     while (running) {
-        
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_QUIT) {
                 running = false;
@@ -109,6 +141,12 @@ int main(int argc, char* argv[]) {
                         if (enemies[r][c].alive && SDL_HasIntersection(&bullet.rect, &enemies[r][c].rect)) {
                             enemies[r][c].alive = false;
                             bullet.active = false;
+
+                            
+                            score += enemies[r][c].points;
+                            sprintf(titleBuffer, "Space Invaders | Skore: %d", score);
+                            SDL_SetWindowTitle(window, titleBuffer);
+                            printf("Zasah! +%d bodu | Celkove skore: %d\n", enemies[r][c].points, score);
                         }
                     }
                 }
@@ -137,12 +175,12 @@ int main(int argc, char* argv[]) {
         }
 
         
-        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255); // Černé pozadí
+        SDL_SetRenderDrawColor(renderer, 10, 10, 20, 255); 
         SDL_RenderClear(renderer);
 
         
-        SDL_SetRenderDrawColor(renderer, 0, 255, 0, 255);
-        SDL_RenderFillRect(renderer, &player);
+        SDL_SetRenderDrawColor(renderer, 0, 255, 100, 255);
+        drawSprite(renderer, playerSprite, 7, 11, player.x, player.y, 4);
 
         
         if (bullet.active) {
@@ -151,22 +189,23 @@ int main(int argc, char* argv[]) {
         }
 
         
-        SDL_SetRenderDrawColor(renderer, 255, 50, 50, 255);
         for (int r = 0; r < ENEMY_ROWS; r++) {
+            if (r == 0) SDL_SetRenderDrawColor(renderer, 255, 80, 80, 255);       
+            else if (r == 1) SDL_SetRenderDrawColor(renderer, 255, 165, 0, 255); 
+            else if (r == 2) SDL_SetRenderDrawColor(renderer, 200, 100, 255, 255); 
+            else SDL_SetRenderDrawColor(renderer, 80, 200, 255, 255);            
+
             for (int c = 0; c < ENEMY_COLS; c++) {
                 if (enemies[r][c].alive) {
-                    SDL_RenderFillRect(renderer, &enemies[r][c].rect);
+                    drawSprite(renderer, enemySprite, 8, 11, enemies[r][c].rect.x, enemies[r][c].rect.y, 4);
                 }
             }
         }
 
         SDL_RenderPresent(renderer);
-
-        
         SDL_Delay(16);
     }
 
-    
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();
